@@ -1,0 +1,68 @@
+name: retail_orbit_admin
+description: "RetailOrbit Admin Dashboard"
+publish_to: 'none'
+version: 0.1.0+1
+
+environment:
+  sdk: ^3.12.2
+
+dependencies:
+  flutter:
+    sdk: flutter
+  flutter_localizations:
+    sdk: flutter
+
+  cupertino_icons: ^1.0.8
+  http: ^1.2.0
+  provider: ^6.1.2
+  shared_preferences: ^2.2.3
+  intl: ^0.20.2
+  fl_chart: ^0.70.2
+  file_picker: ^8.1.2
+  url_launcher: ^6.3.0
+  package_info_plus: ^9.0.1
+  archive: ^4.6.0
+  xml: ^7.0.1
+  qr_flutter: ^4.1.0
+  printing: ^5.13.0
+  pdf: ^3.11.0
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+
+flutter:
+  assets:
+    - assets/help/
+  generate: true
+  uses-material-design: true
+  fonts:
+    - family: Cairo
+      fonts:
+        - asset: assets/fonts/Cairo-Regular.ttf
+          weight: 400
+        - asset: assets/fonts/Cairo-SemiBold.ttf
+          weight: 600
+        - asset: assets/fonts/Cairo-Bold.ttf
+          weight: 700
+    - family: InstrumentSans
+      fonts:
+        - asset: assets/fonts/InstrumentSans.ttf
+    - family: BricolageGrotesque
+      fonts:
+        - asset: assets/fonts/BricolageGrotesque.ttf
+    - family: IBMPlexSansArabic
+      fonts:
+        - asset: assets/fonts/IBMPlexSansArabic-Regular.ttf
+        - asset: assets/fonts/IBMPlexSansArabic-Medium.ttf
+          weight: 500
+        - asset: assets/fonts/IBMPlexSansArabic-SemiBold.ttf
+          weight: 600
+        - asset: assets/fonts/IBMPlexSansArabic-Bold.ttf
+          weight: 700
+    # Saudi Riyal sign (U+20C1), shared with retail_orbit_pos and retailorbit_client
+    # (SIL OFL, Emran Alhaddad: assets/fonts/OFL-SaudiRiyal.txt).
+    - family: SaudiRiyal
+      fonts:
+        - asset: assets/fonts/SaudiRiyal.ttf

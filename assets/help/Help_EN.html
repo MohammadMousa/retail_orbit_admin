@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RetailOrbit: setup and everyday help</title>
+<style>
+ body{font-family:system-ui,"Segoe UI",Tahoma,sans-serif;line-height:1.7;max-width:52rem;margin:0 auto;padding:1.5rem;color:#1b2140;background:#fff}
+ h1{border-bottom:3px solid #f2a93b;padding-bottom:.4rem}
+ h2{margin-top:2rem;color:#2743d6}
+ code,pre{direction:ltr;unicode-bidi:isolate;background:#f1f3f9;border-radius:4px;font-family:ui-monospace,Consolas,monospace}
+ code{padding:.1rem .3rem}
+ pre{padding:.8rem;overflow-x:auto;text-align:left}
+ table{border-collapse:collapse;width:100%}
+ th,td{border:1px solid #d5d9e8;padding:.4rem .6rem;text-align:start;vertical-align:top}
+ .note{border-inline-start:4px solid #f2a93b;background:#fff8ec;padding:.6rem .9rem}
+ @media (prefers-color-scheme:dark){body{background:#121527;color:#e8eaf6}h2{color:#8ea2ff}code,pre{background:#1d2140}th,td{border-color:#343a63}.note{background:#2a2414}}
+</style>
+</head>
+<body>
+<h1>RetailOrbit: setup and everyday help</h1>
+<p>How to place the server, connect tills, work offline and keep your data safe.</p>
+<ul><li><a href="#where">Where to run the server</a></li><li><a href="#lan">Setting up a shop server (LAN)</a></li><li><a href="#tills">Connecting the tills</a></li><li><a href="#https">HTTPS and the web till</a></li><li><a href="#offline">Working without a connection</a></li><li><a href="#settings">Country, tax and payment methods</a></li><li><a href="#backup">Backup and restore</a></li><li><a href="#trouble">When something does not work</a></li></ul>
+<section id="where"><h2>Where to run the server</h2><p>RetailOrbit has one server (the API and its database). The portal and the tills talk to it. Two ways to place it:</p>
+<table><tr><th></th><th>Server on the internet (default)</th><th>Server on a PC in the shop (LAN)</th></tr>
+<tr><td>When the internet is cut</td><td>Tills sell offline and send later</td><td>Everything in the shop keeps working</td></tr>
+<tr><td>Online payments</td><td>Work</td><td>Need internet; payment webhooks cannot reach a PC behind a router</td></tr>
+<tr><td>Invoice QR on a customer's phone</td><td>Works anywhere</td><td>Works only on the shop's Wi-Fi</td></tr></table>
+<p class="note">There is no copying of data between a shop server and an internet server. Choose one.</p></section><section id="lan"><h2>Setting up a shop server (LAN)</h2><ol>
+<li>Use an always-on PC that is not a cashier's till, with Docker installed. Give it a fixed address in the router, for example <code>192.168.1.10</code>.</li>
+<li>Next to <code>docker-compose.yml</code>, copy <code>.env.example</code> to <code>.env</code> and set, <strong>before the first start</strong>: a database password, a long random secret key, and the address invoices should point to.<pre>MYSQL_ROOT_PASSWORD=...
+RETAILORBIT_SECRET_KEY=...
+RETAILORBIT_PUBLIC_BASE_URL=http://192.168.1.10:8084</pre></li>
+<li>Build the two web apps, with the server's own address for the till:<pre>cd retail_orbit_admin
+flutter build web --dart-define=POS_URL=http://192.168.1.10:6002
+
+cd ../retail_orbit_pos
+echo '{"apiBaseUrl": "http://192.168.1.10:8084"}' &gt; web/config.json
+scripts/build_web.sh</pre></li>
+<li>Start everything:<pre>cd retail_orbit
+docker compose -f docker-compose.yml -f docker-compose.lan.yml up -d --build</pre></li>
+<li>Let other devices in through the firewall (Ubuntu): <code>sudo ufw allow 6001,6002,8084/tcp</code>.</li>
+</ol>
+<table><tr><th>Address</th><th>What it is</th></tr>
+<tr><td><code>http://192.168.1.10:6001</code></td><td>Portal (management)</td></tr>
+<tr><td><code>http://192.168.1.10:6002</code></td><td>Web till</td></tr>
+<tr><td><code>http://192.168.1.10:8084</code></td><td>Server, used by the Android and Linux tills</td></tr></table>
+<p>The database port is open to the server PC only. Do not forward any of these ports from the router to the internet without HTTPS.</p></section><section id="tills"><h2>Connecting the tills</h2><ul>
+<li><strong>Android or Linux till:</strong> on the sign-in screen open the gear (Server Connection), switch Custom Connection on, enter the server address and port <code>8084</code>, then sign in.</li>
+<li><strong>Web till:</strong> open <code>http://SERVER:6002</code>.</li>
+<li>The first sign-in on a new device registers it as a terminal. To require a code instead, set <code>pos_self_registration</code> to <code>false</code> in Organization Settings and give codes from Terminals.</li>
+<li>Cashiers are created in the portal, under Cashiers, each with a username and PIN.</li>
+</ul></section><section id="https"><h2>HTTPS and the web till</h2><p class="note">A browser keeps an app for offline use only over <strong>HTTPS</strong> or on <code>localhost</code>. A web till opened at <code>http://192.168.1.10:6002</code> sells offline while the page stays open, but <strong>cannot be reopened or reloaded</strong> without the server.</p>
+<p>For a shop on a LAN, prefer the Android or Linux till. To use the web till offline, put a web server with a certificate trusted by the till in front of ports 6002 and 8084. When a proxy is in front of the server, set <code>RETAILORBIT_TRUSTED_PROXIES</code> to the proxy's address, otherwise all users share one sign-in lockout.</p></section><section id="offline"><h2>Working without a connection</h2><p>Choose the mode in Organization Settings, property <code>offline_mode</code>:</p>
+<table><tr><th>Mode</th><th>What happens</th></tr>
+<tr><td><code>full</code> (default)</td><td>The whole catalogue is kept on the till and refreshed on a schedule</td></tr>
+<tr><td><code>caching</code></td><td>The till keeps what it has already read from the server</td></tr>
+<tr><td><code>off</code></td><td>No offline selling. Sales already waiting are still sent</td></tr></table>
+<table><tr><th>Works offline</th><th>Needs the server</th></tr>
+<tr><td>Scan and search, product units (box, carton), cash sales, returns of cash sales made on this till, shifts</td><td>Cashier sign-in, coupons, credit sales, card and online payments</td></tr></table>
+<ul>
+<li><strong>Offers</strong> are worked out by the server, so a sale made offline gets none.</li>
+<li>Sign in and let the till load before you rely on it offline.</li>
+<li>Waiting sales are listed under <strong>Offline sales</strong>. They are sent by themselves when the server answers.</li>
+<li><strong>Web till:</strong> clearing the browser's data deletes sales not yet sent. Use Copy unsent first if in doubt.</li>
+</ul></section><section id="settings"><h2>Country, tax and payment methods</h2><p>Portal, Administration, <strong>Business settings</strong>. Choosing a country fills in the currency, time zone and tax rate; check them and press Save. Payment methods are switched on and off on the same page. Stripe and MyFatoorah also need your keys (Payment provider keys and details).</p></section><section id="backup"><h2>Backup and restore</h2><ul>
+<li>Portal, Administration, <strong>Backup and restore</strong> (business owner only). Press <em>Back up now</em> and download the file. Keep copies away from the server PC.</li>
+<li><em>Restore</em> replaces <strong>all</strong> data with the file. A backup of the current data is taken first, and everyone signs in again. Do it when the shop is closed and the tills have sent their sales.</li>
+<li>A backup can only be restored on the same version of the system.</li>
+<li>Keep <code>RETAILORBIT_SECRET_KEY</code> with your backups: saved payment keys cannot be read without it.</li>
+<li>Files are kept in <code>retail_orbit/backups</code>. For automatic nightly database dumps see <code>deployment/db-backup/README.md</code>.</li>
+</ul></section><section id="trouble"><h2>When something does not work</h2><table><tr><th>Problem</th><th>Check</th></tr>
+<tr><td>A till cannot reach the server</td><td>Open <code>http://SERVER:8084/api/public/deployment</code> in a browser on that device. No answer: same network, firewall, server running (<code>docker compose ps</code>).</td></tr>
+<tr><td>The web till opens but cannot sign in</td><td><code>config.json</code> still says <code>localhost</code>: rebuild with the server's address.</td></tr>
+<tr><td>The invoice QR does not open on a phone</td><td><code>RETAILORBIT_PUBLIC_BASE_URL</code> must be an address the phone can reach.</td></tr>
+<tr><td>Times or "today" are wrong</td><td>Time zone in Business settings.</td></tr></table></section>
+</body>
+</html>

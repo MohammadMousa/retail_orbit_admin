@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RetailOrbit: دليل الإعداد والاستخدام</title>
+<style>
+ body{font-family:system-ui,"Segoe UI",Tahoma,sans-serif;line-height:1.7;max-width:52rem;margin:0 auto;padding:1.5rem;color:#1b2140;background:#fff}
+ h1{border-bottom:3px solid #f2a93b;padding-bottom:.4rem}
+ h2{margin-top:2rem;color:#2743d6}
+ code,pre{direction:ltr;unicode-bidi:isolate;background:#f1f3f9;border-radius:4px;font-family:ui-monospace,Consolas,monospace}
+ code{padding:.1rem .3rem}
+ pre{padding:.8rem;overflow-x:auto;text-align:left}
+ table{border-collapse:collapse;width:100%}
+ th,td{border:1px solid #d5d9e8;padding:.4rem .6rem;text-align:start;vertical-align:top}
+ .note{border-inline-start:4px solid #f2a93b;background:#fff8ec;padding:.6rem .9rem}
+ @media (prefers-color-scheme:dark){body{background:#121527;color:#e8eaf6}h2{color:#8ea2ff}code,pre{background:#1d2140}th,td{border-color:#343a63}.note{background:#2a2414}}
+</style>
+</head>
+<body>
+<h1>RetailOrbit: دليل الإعداد والاستخدام</h1>
+<p>أين تضع الخادم، وكيف تربط نقاط البيع، وتعمل دون اتصال، وتحفظ بياناتك.</p>
+<ul><li><a href="#where">أين يعمل الخادم</a></li><li><a href="#lan">إعداد خادم داخل المتجر (LAN)</a></li><li><a href="#tills">ربط نقاط البيع</a></li><li><a href="#https">HTTPS ونقطة البيع على المتصفح</a></li><li><a href="#offline">العمل دون اتصال</a></li><li><a href="#settings">البلد والضريبة وطرق الدفع</a></li><li><a href="#backup">النسخ الاحتياطي والاستعادة</a></li><li><a href="#trouble">عند وجود مشكلة</a></li></ul>
+<section id="where"><h2>أين يعمل الخادم</h2><p>لدى RetailOrbit خادم واحد (الواجهة البرمجية وقاعدة بياناتها). لوحة الإدارة ونقاط البيع تتصل به. يمكن وضعه بإحدى طريقتين:</p>
+<table><tr><th></th><th>خادم على الإنترنت (الافتراضي)</th><th>خادم على جهاز داخل المتجر (الشبكة المحلية LAN)</th></tr>
+<tr><td>عند انقطاع الإنترنت</td><td>تبيع نقاط البيع دون اتصال وترسل لاحقاً</td><td>يستمر كل شيء داخل المتجر</td></tr>
+<tr><td>الدفع الإلكتروني</td><td>يعمل</td><td>يحتاج إنترنت، وإشعارات مزود الدفع لا تصل إلى جهاز خلف الراوتر</td></tr>
+<tr><td>رمز QR للفاتورة على هاتف العميل</td><td>يعمل من أي مكان</td><td>يعمل على شبكة المتجر اللاسلكية فقط</td></tr></table>
+<p class="note">لا توجد مزامنة بيانات بين خادم المتجر وخادم على الإنترنت. اختر أحدهما.</p></section><section id="lan"><h2>إعداد خادم داخل المتجر (LAN)</h2><ol>
+<li>استخدم جهازاً يعمل دائماً وليس جهاز كاشير، ومثبتاً عليه Docker. ثبّت عنوانه من الراوتر، مثلاً <code>192.168.1.10</code>.</li>
+<li>بجانب <code>docker-compose.yml</code> انسخ <code>.env.example</code> إلى <code>.env</code> واضبط <strong>قبل أول تشغيل</strong>: كلمة مرور قاعدة البيانات، ومفتاحاً سرياً عشوائياً طويلاً، والعنوان الذي تشير إليه الفواتير.<pre>MYSQL_ROOT_PASSWORD=...
+RETAILORBIT_SECRET_KEY=...
+RETAILORBIT_PUBLIC_BASE_URL=http://192.168.1.10:8084</pre></li>
+<li>ابنِ تطبيقي الويب، مع عنوان الخادم لنقطة البيع:<pre>cd retail_orbit_admin
+flutter build web --dart-define=POS_URL=http://192.168.1.10:6002
+
+cd ../retail_orbit_pos
+echo '{"apiBaseUrl": "http://192.168.1.10:8084"}' &gt; web/config.json
+scripts/build_web.sh</pre></li>
+<li>شغّل الكل:<pre>cd retail_orbit
+docker compose -f docker-compose.yml -f docker-compose.lan.yml up -d --build</pre></li>
+<li>اسمح للأجهزة الأخرى عبر الجدار الناري (أوبونتو): <code>sudo ufw allow 6001,6002,8084/tcp</code>.</li>
+</ol>
+<table><tr><th>العنوان</th><th>ما هو</th></tr>
+<tr><td><code>http://192.168.1.10:6001</code></td><td>لوحة الإدارة</td></tr>
+<tr><td><code>http://192.168.1.10:6002</code></td><td>نقطة البيع على المتصفح</td></tr>
+<tr><td><code>http://192.168.1.10:8084</code></td><td>الخادم، تستخدمه نقاط بيع أندرويد ولينكس</td></tr></table>
+<p>منفذ قاعدة البيانات مفتوح لجهاز الخادم فقط. لا تفتح أياً من هذه المنافذ من الراوتر إلى الإنترنت بدون HTTPS.</p></section><section id="tills"><h2>ربط نقاط البيع</h2><ul>
+<li><strong>أندرويد أو لينكس:</strong> من شاشة الدخول افتح رمز الترس (Server Connection)، فعّل Custom Connection، أدخل عنوان الخادم والمنفذ <code>8084</code>، ثم سجّل الدخول.</li>
+<li><strong>المتصفح:</strong> افتح <code>http://SERVER:6002</code>.</li>
+<li>أول دخول من جهاز جديد يسجله كنقطة بيع. لطلب رمز تفعيل بدلاً من ذلك اجعل <code>pos_self_registration</code> بالقيمة <code>false</code> في «إعدادات المنشأة» وأصدر الرموز من «الأجهزة».</li>
+<li>يُنشأ الكاشير من لوحة الإدارة، في «الكاشيرات»، باسم مستخدم ورقم سري.</li>
+</ul></section><section id="https"><h2>HTTPS ونقطة البيع على المتصفح</h2><p class="note">المتصفح يحتفظ بالتطبيق للعمل دون اتصال فقط مع <strong>HTTPS</strong> أو على <code>localhost</code>. نقطة بيع مفتوحة على <code>http://192.168.1.10:6002</code> تبيع دون اتصال ما دامت الصفحة مفتوحة، لكن <strong>لا يمكن إعادة فتحها أو تحديثها</strong> بدون الخادم.</p>
+<p>في متجر على شبكة محلية يُفضّل أندرويد أو لينكس. لاستخدام المتصفح دون اتصال ضع أمام المنفذين 6002 و8084 خادم ويب بشهادة يثق بها جهاز نقطة البيع. وعند وجود وسيط (proxy) أمام الخادم اضبط <code>RETAILORBIT_TRUSTED_PROXIES</code> بعنوانه، وإلا شارك كل المستخدمين قفل دخول واحداً.</p></section><section id="offline"><h2>العمل دون اتصال</h2><p>اختر الوضع من «إعدادات المنشأة»، الخاصية <code>offline_mode</code>:</p>
+<table><tr><th>الوضع</th><th>ما يحدث</th></tr>
+<tr><td><code>full</code> (الافتراضي)</td><td>تُحفظ قائمة المنتجات كاملة على الجهاز وتُحدَّث دورياً</td></tr>
+<tr><td><code>caching</code></td><td>يحفظ الجهاز ما قرأه من الخادم</td></tr>
+<tr><td><code>off</code></td><td>لا بيع دون اتصال. المبيعات المنتظرة تُرسل</td></tr></table>
+<table><tr><th>يعمل دون اتصال</th><th>يحتاج الخادم</th></tr>
+<tr><td>المسح والبحث، وحدات المنتج (علبة، كرتونة)، البيع النقدي، مرتجعات المبيعات النقدية التي تمت على هذا الجهاز، الورديات</td><td>دخول الكاشير، الكوبونات، البيع الآجل، الدفع بالبطاقة والدفع الإلكتروني</td></tr></table>
+<ul>
+<li><strong>العروض</strong> يحسبها الخادم، لذلك لا تُطبق على البيع دون اتصال.</li>
+<li>سجّل الدخول ودع الجهاز يحمّل البيانات قبل الاعتماد عليه دون اتصال.</li>
+<li>المبيعات المنتظرة تظهر في «المبيعات دون اتصال» وتُرسل تلقائياً عند عودة الخادم.</li>
+<li><strong>المتصفح:</strong> مسح بيانات المتصفح يحذف المبيعات غير المرسلة. استخدم «نسخ غير المرسل» أولاً عند الشك.</li>
+</ul></section><section id="settings"><h2>البلد والضريبة وطرق الدفع</h2><p>لوحة الإدارة، «الإدارة»، ثم <strong>إعدادات المتجر</strong>. اختيار البلد يملأ العملة والمنطقة الزمنية ونسبة الضريبة؛ راجعها واضغط حفظ. طرق الدفع تُفعّل وتُوقف من الصفحة نفسها. Stripe وMyFatoorah تحتاج أيضاً مفاتيحك («مفاتيح مزودي الدفع والتفاصيل»).</p></section><section id="backup"><h2>النسخ الاحتياطي والاستعادة</h2><ul>
+<li>لوحة الإدارة، «الإدارة»، ثم <strong>النسخ الاحتياطي والاستعادة</strong> (لمالك المنشأة فقط). اضغط «انسخ الآن» ونزّل الملف، واحتفظ بنسخ بعيداً عن جهاز الخادم.</li>
+<li><strong>الاستعادة</strong> تستبدل <strong>كل</strong> البيانات بما في الملف. تؤخذ أولاً نسخة من البيانات الحالية، ويسجّل الجميع الدخول من جديد. نفّذها والمتجر مغلق وبعد أن ترسل نقاط البيع مبيعاتها.</li>
+<li>لا تُستعاد النسخة إلا على نفس إصدار النظام.</li>
+<li>احتفظ بقيمة <code>RETAILORBIT_SECRET_KEY</code> مع النسخ: بدونها لا تُقرأ مفاتيح الدفع المحفوظة.</li>
+<li>الملفات في <code>retail_orbit/backups</code>. وللنسخ الليلي التلقائي لقاعدة البيانات راجع <code>deployment/db-backup/README.md</code>.</li>
+</ul></section><section id="trouble"><h2>عند وجود مشكلة</h2><table><tr><th>المشكلة</th><th>تحقق من</th></tr>
+<tr><td>نقطة البيع لا تصل إلى الخادم</td><td>افتح <code>http://SERVER:8084/api/public/deployment</code> في متصفح ذلك الجهاز. إن لم يرد: الشبكة نفسها، الجدار الناري، تشغيل الخادم (<code>docker compose ps</code>).</td></tr>
+<tr><td>نقطة البيع على المتصفح تفتح ولا تسجل الدخول</td><td>ملف <code>config.json</code> ما زال يشير إلى <code>localhost</code>: أعد البناء بعنوان الخادم.</td></tr>
+<tr><td>رمز QR للفاتورة لا يفتح على الهاتف</td><td>يجب أن يكون <code>RETAILORBIT_PUBLIC_BASE_URL</code> عنواناً يصل إليه الهاتف.</td></tr>
+<tr><td>الوقت أو «اليوم» غير صحيح</td><td>المنطقة الزمنية في «إعدادات المتجر».</td></tr></table></section>
+</body>
+</html>
